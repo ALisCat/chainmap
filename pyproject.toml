@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chainmap"
+version = "3.4.0"
+description = "多语言接口链路静态扫描工具（接口发现 + 实现类追踪 + 实体提取）"
+license = { text = "AGPL-3.0-or-later" }
+requires-python = ">=3.10"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Security",
+]
+dependencies = [
+    "tree-sitter==0.26.0",
+    "tree-sitter-java==0.23.5",
+    "tree-sitter-go==0.25.0",
+    "tree-sitter-python==0.25.0",
+    "tree-sitter-typescript==0.23.2",
+    "tree-sitter-javascript==0.25.0",
+]
+
+[project.optional-dependencies]
+all = []
+
+[project.scripts]
+chainmap = "chainmap.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["chainmap*"]
+exclude = ["tests*"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+# 只跑工具自身的测试。demo/ 下放的是本地验证用的真实项目源码（含别人的
+# conftest.py），递归收集会把它当成测试套件的一部分。
+testpaths = ["tests"]

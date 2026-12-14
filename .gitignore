@@ -1,0 +1,30 @@
+# 本地验证用的真实项目源码 —— 不属于工具本体，禁止提交
+# 这些是内部企业项目的完整源码与扫描产物（含接口路径、权限表达式、业务分组）
+demo/
+demo_result/
+demo_result_hosp/
+demo_result_hosp_v33/
+# 从 GitHub 拉下来做兼容性验证的开源项目产物
+demo_result_github/
+_tmp_*/
+smoke_out/
+
+# 构建与虚拟环境
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+.DS_Store

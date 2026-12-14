@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+        include:
+          # 中间版本只在 Linux 上跑，省掉重复的 Windows 任务
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.12"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: 安装
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pytest
+
+      - name: 单元测试
+        run: pytest -q
+
+      # 单测只覆盖适配器内部逻辑，这里补一条端到端：CLI 能真正跑完一次扫描
+      # 注意：Windows runner 的控制台是 cp1252，python 输出中文会抛 UnicodeEncodeError，
+      # 所以这里既锁 PYTHONIOENCODING，也用 ASCII 文案。
+      - name: CLI 冒烟
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set -euo pipefail
+          chainmap scan tests/fixtures/java_sample -l java -o smoke_out --quiet
+          test -f smoke_out/chainmap.json
+          test -f smoke_out/index.json
+          python -c "import json;d=json.load(open('smoke_out/chainmap.json',encoding='utf-8'));assert d['chains'],'empty chains';assert d['schema_version'],'no schema_version';print('endpoints %d / entities %d / schema %s' % (len(d['chains']),len(d['entities']),d['schema_version']))"
+
+      - name: 安装包导入检查
+        run: python -c "import chainmap; from chainmap import scan_project; print(sorted(n for n in dir(chainmap) if not n.startswith('_')))"
