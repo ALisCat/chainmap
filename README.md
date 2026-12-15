@@ -97,7 +97,7 @@ for chain in result.chains:
 
 ## 输出结构
 
-JSON schema 版本 `3.4`，完整字段契约见 [`docs/schema.md`](docs/schema.md)。
+JSON schema 版本 `3.5`，完整字段契约见 [`docs/schema.md`](docs/schema.md)。
 
 一次扫描产出三种粒度的文件，内容同源、`id` 一一对应：
 
@@ -130,7 +130,8 @@ endpoint: {
   id, http_method, http_method_effective, http_method_source, path,
   handler_class, handler_method, language, location,
   title, description, tags[], deprecated, hidden, auth[{annotation,expr}],
-  annotations[], annotation_args{}, entities[], duplicates[]
+  annotations[], annotation_args{}, class_annotations[], class_annotation_args{},
+  entities[], duplicates[]
 }
 nodes[]:    { id, layer, kind, symbol, method_name, location, note, parent }
 entities[]: { name, qualified_name, roles[], generic_args[], source_nodes[], at_endpoint }
@@ -154,12 +155,14 @@ resolved_depth
 ```
 
 注解原始键值默认保留在 `annotation_args`；嫌体积大就用 `--no-annotation-args` 关掉，
-语义字段不受影响。
+语义字段不受影响（类级的 `class_annotation_args` 也会一起置空，但 `class_annotations`
+的注解名仍在）。`class_annotations` 只记录类上挂了哪些注解，不解释含义——`@Inner`
+这类业务框架的自定义注解算不算免鉴权，交给下游判断。
 
 ### 字段与语言无关，值不是
 
 四种语言共用同一套 dataclass 序列化，所以 **`chainmap.json` 的字段名、层级、数组形状
-完全一致**：endpoint 15 个键、symbol 的 `param_details` 6 个键、`entities[].fields`
+完全一致**：endpoint 21 个键、symbol 的 `param_details` 6 个键、`entities[].fields`
 的 3 个键，在 Java / Go / Python / TypeScript 上逐项对齐（有回归测试盯着）。
 换语言不需要换解析代码，差别只在值：
 
@@ -168,6 +171,7 @@ resolved_depth
 | `param_details` | 注解推导 | swaggo `@Param` → 函数体读取动作 | 参数默认值 / `request.*` | 参数装饰器 |
 | `entities[]` + `fields` | 类字段 | `struct` + tag | 类属性 + `Field()` | class / interface 字段 |
 | `annotation_args` | 注解全量键值 | `{}`（无注解概念） | 装饰器参数 | `@ApiOperation` 对象 |
+| `class_annotations` | 类上的注解名 + 参数原文 | `[]`（无类级注解概念） | `[]`（暂未提取） | `[]`（暂未提取） |
 | `http_method_effective` | `declared`/`annotation`/`handler_name` | `declared` | `declared` | `declared` |
 | `title` / `description` | 注解 + Javadoc | `@Summary`/`@Description` → 紧邻注释 | 装饰器参数 + docstring | `@ApiOperation` + 注释 |
 | `tags` | `@Tag`（类级继承） | `@Tags`（逗号分隔） | 装饰器 `tags` 参数 | `@ApiTags`（类级继承） |
@@ -258,10 +262,10 @@ CI 在 ubuntu 与 windows 上跑 Python 3.10–3.13。除单元测试外还有�
 
 ## 版本号
 
-包版本与 schema 版本**同号**：当前 `chainmap 3.4.0` 输出 `schema_version: "3.4"`。
+包版本与 schema 版本**同号**：当前 `chainmap 3.5.0` 输出 `schema_version: "3.5"`。
 
-- schema 不变 → 只升补丁位（`3.4.1`、`3.4.2`）
-- schema 新增字段或放宽约束 → 次版本同步（包 `3.5.0` / schema `3.5`）
+- schema 不变 → 只升补丁位（`3.5.1`、`3.5.2`）
+- schema 新增字段或放宽约束 → 次版本同步（包 `3.6.0` / schema `3.6`）
 - schema 破坏性变更（删字段、改类型、改 id 生成）→ 主版本同步（包 `4.0.0` / schema `4.0`）
 
 这样只需要记一套号：看到包版本就知道输出格式，反之亦然。

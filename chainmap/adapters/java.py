@@ -546,6 +546,8 @@ class JavaAdapter(LanguageAdapter):
                         language=self.name,
                         location=self.loc(method, rel_path),
                         annotations=anns,
+                        class_annotations=cls_anns,
+                        class_annotation_args=cls_detail if self.emit_annotation_args else {},
                         entities=self._entities_from_method(method, source),
                         title=sem["title"],
                         description=sem["description"],

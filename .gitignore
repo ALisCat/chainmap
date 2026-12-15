@@ -2,8 +2,7 @@
 # 这些是内部企业项目的完整源码与扫描产物（含接口路径、权限表达式、业务分组）
 demo/
 demo_result/
-demo_result_hosp/
-demo_result_hosp_v33/
+demo_result_hosp*/
 # 从 GitHub 拉下来做兼容性验证的开源项目产物
 demo_result_github/
 _tmp_*/

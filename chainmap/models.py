@@ -7,7 +7,7 @@ from typing import Any
 
 
 # 数据契约版本。破坏性变更升主版本，新增字段升次版本，详见 docs/schema.md。
-SCHEMA_VERSION = "3.4"
+SCHEMA_VERSION = "3.5"
 
 
 def make_endpoint_id(http_method: str, path: str, handler: str) -> str:
@@ -270,6 +270,14 @@ class Endpoint:
     http_method_effective: str = ""
     http_method_source: str = ""  # declared | annotation | handler_name | unknown
     annotations: list[str] = field(default_factory=list)
+    # 类级注解（v3.5）：声明该接口的类上的注解名（不含 `@`）。类级注解在源码里
+    # 同样修饰类内所有方法，此前只提炼成 tags 继承，其它一律没进 JSON（例如业务
+    # 框架的 @Inner/@InnerAuth 这类自定义注解）。单独成字段而不并进 annotations：
+    # annotations 自 v2.1 起契约是"方法上的注解名"，且"写在类上还是方法上"本身
+    # 就是下游要判断的事实，不能靠合并抹掉来源层次。Go 无类级注解概念，恒为空数组。
+    class_annotations: list[str] = field(default_factory=list)
+    # 类级注解原始键值（v3.5），形状同 annotation_args，可被 CLI --no-annotation-args 关闭
+    class_annotation_args: dict[str, dict[str, Any]] = field(default_factory=dict)
     entities: list[EntityRef] = field(default_factory=list)
     # 接口标题：@Operation.summary > @ApiOperation.value > 文档注释首行
     title: str = ""
@@ -308,6 +316,8 @@ class Endpoint:
             "auth": self.auth,
             "annotations": self.annotations,
             "annotation_args": self.annotation_args,
+            "class_annotations": self.class_annotations,
+            "class_annotation_args": self.class_annotation_args,
             "entities": [e.to_dict() for e in self.entities],
             "duplicates": self.duplicates,
         }

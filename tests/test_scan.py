@@ -256,7 +256,7 @@ def test_schema_version():
     payload = r.to_dict()
     # 版本号只在 models.py 定义一份，文档与断言都对齐它；
     # 忘了升版本会让下游按旧字段表解析新结构。
-    assert payload["schema_version"] == SCHEMA_VERSION == "3.4"
+    assert payload["schema_version"] == SCHEMA_VERSION == "3.5"
     assert set(payload) == {"schema_version", "project_root", "chains", "entities", "stats"}
     # v3.0 新增字段：自动模式下哪些语言没启用（grammar 未安装）
     assert isinstance(payload["stats"]["unavailable_languages"], list)

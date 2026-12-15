@@ -1,11 +1,12 @@
-# chainmap 输出数据契约（JSON Schema v3.4）
+# chainmap 输出数据契约（JSON Schema v3.5）
 
 本文档是 chainmap 扫描结果的**对外契约**：主文件 `chainmap.json` 承载完整信息，`index.json` 是它的轻量导航层。SDK 消费方应只依赖本文档描述的字段，不要依赖 Markdown / Mermaid 输出（那是给人看的附属品，格式不保证稳定）。
 
 ## 版本策略
 
-- 顶层 `schema_version` 标识契约版本，当前为 `"3.4"`。`chainmap.json` 与 `index.json` 各自都带这个字段，值一致。
-- **包版本与 schema 版本同号**：`chainmap 3.4.0` 输出 `schema_version: "3.4"`。schema 不变时只升补丁位（`3.4.1`），schema 增删字段时次版本同步（包 `3.5.0` / schema `3.5`），破坏性变更时主版本同步（包 `4.0.0` / schema `4.0`）。看到包版本就知道输出格式，反之亦然。
+- 顶层 `schema_version` 标识契约版本，当前为 `"3.5"`。`chainmap.json` 与 `index.json` 各自都带这个字段，值一致。
+- **包版本与 schema 版本同号**：`chainmap 3.5.0` 输出 `schema_version: "3.5"`。schema 不变时只升补丁位（`3.5.1`），schema 增删字段时次版本同步（包 `3.6.0` / schema `3.6`），破坏性变更时主版本同步（包 `4.0.0` / schema `4.0`）。看到包版本就知道输出格式，反之亦然。
+- **3.5（向后兼容：新增字段，不改旧字段）**：`Endpoint` 新增 `class_annotations` 与 `class_annotation_args`，把**类级注解及其参数原样收进 JSON**。此前除 `tags`（从类级 `@Tag`/`@Api` 继承）外，类上写的注解不进入任何字段——`@RequestMapping` 只被拿去拼路径，其余一律丢弃，例如业务框架的 `@Inner`（服务调用不鉴权）挂在 Controller 类上时，下游在 JSON 里完全看不到它。新字段只记录"源码里写了什么"，**不解读注解语义**：`@Inner` 不会进 `auth`/`hidden`，也不新增 `internal`/`skip_auth` 之类的语义标记；类级 `@RequestMapping` 仍不改变 `path`、`id` 或 `http_method_effective`。`annotations` 语义不变（仍只含方法级注解名）；`--no-annotation-args` 同时清空 `class_annotation_args`。非 Java 语言无类级注解概念，两字段恒为空数组/空对象。
 - **3.4（破坏性：路径与 id 变化）**：修复三个真实项目（gin realworld、FastAPI 模板、NestJS realworld）暴露的**路由前缀丢失**——注册处只写相对路径，前缀写在调用方：
   - Go：`articles.ArticlesRegister(v1.Group("/articles"))` → 函数体 `router.GET("/:slug")`，旧产出 `/:slug`，现已拼成 `/api/articles/:slug`；
   - Python：`APIRouter(prefix="/items")` + `include_router(prefix="/shop")` + `app.include_router(api_router, prefix=settings.API_V1_STR)` 三段叠加，旧产出 `/`，现为 `/api/v1/items`；
@@ -55,7 +56,7 @@
 
 ```json
 {
-  "schema_version": "3.4",
+  "schema_version": "3.5",
   "source": "chainmap.json",
   "project_root": "/abs/path",
   "count": 3210,
@@ -87,7 +88,7 @@
 
 ```json
 {
-  "schema_version": "3.4",
+  "schema_version": "3.5",
   "source": "chainmap.json",
   "endpoint_id": "<id>",
   "chain": { }
@@ -162,6 +163,8 @@ ScanResult
 | `auth` | object[] | **2.2 新增**：权限要求，`[{annotation, expr}]` |
 | `annotations` | str[] | 方法上的注解名（不含 `@`），保持 v2.1 语义不变 |
 | `annotation_args` | object | **2.2 新增**：注解原始键值 `{注解名小写: {参数: 值}}`，可被 CLI 关闭 |
+| `class_annotations` | str[] | **3.5 新增**：声明该接口的**类**上的注解名（不含 `@`，按源码顺序）。只记原文不解读语义；Go 恒为空数组 |
+| `class_annotation_args` | object | **3.5 新增**：类级注解原始键值，形状同 `annotation_args`，同样受 `--no-annotation-args` 控制 |
 | `entities` | EntityRef[] | 接口声明处直接出现的实体（节点级引用，无来源字段） |
 | `duplicates` | object[] | **2.1 新增**：同一接口的其它源码实现位置（见下方"重复实现"） |
 
@@ -193,6 +196,11 @@ ScanResult
     "postmapping": {"value": "/order"},
     "preauthorize": {"value": "@pms.hasPermission('log_order')"},
     "operation": {"summary": "查询处方订单信息", "description": "分页查询处方数据"}
+  },
+  "class_annotations": ["RestController", "RequestMapping", "Inner"],
+  "class_annotation_args": {
+    "requestmapping": {"value": "/order"},
+    "inner": {}
   }
 }
 ```
@@ -202,7 +210,8 @@ ScanResult
 - `title` / `description` 为 `""` 表示**源码里确实没写说明**（既没有 `@Operation` 也没有文档注释），不是解析失败。真实项目覆盖率通常在 90% 上下，剩余部分是确实没写注释的接口。
 - `auth` 只收**声明式**权限注解。方法体内手工写的 `if (!hasPerm(...)) throw ...` 静态扫描无法识别，`auth` 为空不代表没有鉴权。
 - `annotation_args` 的值：字面量去引号；数组展开为 `list`；**非字面量（`RequestMethod.POST`、`Constants.PREFIX`）保留源码原文**，工具不做常量求值。
-- 关闭方式：`chainmap scan <path> --no-annotation-args`。关闭后 `annotation_args` 为 `{}`（字段保留、形状不变），`title`/`description`/`tags`/`auth` 等已提炼字段不受影响。大项目实测体积从 24.6 MB 降到 23.7 MB。
+- `class_annotations` / `class_annotation_args` **只记录类上写了什么，不解释含义**：`@Inner` 出现在这里不代表工具判定它"免鉴权"，只代表源码里挂了它。类级注解与方法级注解分开两份，不合并——下游需要合并时自行合并，但请保留来源层次（`@Inner` 挂在类上对整类生效，挂在方法上只对该方法生效）。
+- 关闭方式：`chainmap scan <path> --no-annotation-args`。关闭后 `annotation_args` 与 `class_annotation_args` 均为 `{}`（字段保留、形状不变），`title`/`description`/`tags`/`auth` 等已提炼字段以及 `annotations`/`class_annotations` 不受影响。大项目实测体积从 24.6 MB 降到 23.7 MB。
 - **非 Java 语言的取值顺序**见「各语言的推导依据」。Go 的 swaggo 注解（`@Summary`/`@Description`/`@Tags`/`@Deprecated`）在 v3.4 起生效：注册处与处理器分属两个文件、两个包时也能取到，因为语义按"包名 + 函数名"全局登记，等所有文件解析完再回填。
 - **`@RequestMapping` 的 `http_method` 仍为 `ANY`**（v2.1 行为，未变）。若要区分实际方法，读 `annotation_args.requestmapping.method`（值为 `RequestMethod.POST` 这类源码原文）。这一项保持不变是为了不改变 `endpoint.id`，避免历史产物失效。
 
@@ -558,6 +567,7 @@ id = sha1(f"{HTTP_METHOD.upper()}|{path}|{handler_qualified_name}")[:12]
 - **Python 的 `Depends` 参数不登记**（v3.4）：`session: SessionDep`、`current_user: CurrentUser` 是依赖注入，不是请求输入字段。登记成 `unknown` 会让下游以为接口有个来源不明的入参。别名通过 `X = Annotated[..., Depends(...)]` / `X = Depends(...)` 识别。
 - **Python 的类类型参数按 body 处理**（v3.4）：`item_in: ItemCreate` 没写 `Body()`，但 FastAPI 的规则是"非标量类型 = 请求体"。模型可能定义在别的文件、无法查证，仍判 `body`——这是框架的硬规则，不是猜测。`Request`/`Response`/`BackgroundTasks`/`UploadFile` 等框架对象整条跳过。
 - **无参参数装饰器表示整体注入**（v3.4，TS）：`@Param() params`、`@Query() query` 注入的是整组参数对象，`param_details[].name` 是变量名而非字段名，字段在 DTO 里。看 `annotations` 能识别这种形态。
+- **注解语义不解读，只收原文**（v3.5）：`annotations` / `class_annotations` / `annotation_args` / `class_annotation_args` 记录的是源码事实（注解简名与参数原文），工具不判断它意味着什么。`@Inner`、`@InnerAuth`、`@IgnoreAuth` 这类业务框架自定义注解可能表达"免鉴权/仅内部调用"，但不同框架同名注解含义未必一致，工具**不会**把它们写进 `auth`/`hidden`，也不提供 `internal` 之类的语义字段——这属于下游安全分析要做的判断。需要注解含义时回读注解定义（Javadoc 里的"服务调用不鉴权注解"这类说明）或业务框架文档。注解只记录**简名**，不含包名：区分同名注解要靠源码 `import`，按原则不从 import 推断。
 - **语义字段已覆盖四种语言**（v3.3，原 v2.2 只有 Java）：`title`/`description`/`tags`/`deprecated`/`hidden`/`auth`/`Symbol.doc` 现在由四种适配器各自填充，依据见"各语言的推导依据"。**仍然是空的三种典型情况**：Go 没写注释、Python 没写 docstring 与装饰器参数、TS 没接 `@nestjs/swagger`。这些是"源码里就没有"，不是"工具没采"。
 - **swaggo 的 `@Param` 优先于实现**（v3.4，Go）：`@Param name body string false` 与函数体里的 `c.PostForm("name")` 冲突时，`source` 取声明值（`body`），实现读法留在 `annotations`（`PostForm`）。真实项目里这种不一致并不少见（go-gin-example 的 `/tags/export` 就是声明写 `body`、实现读 `PostForm`），工具不裁决谁对，只把两边都留下。`@Param` 的 `type` 也直接取声明值，不与推断结果合并——`c.DefaultQuery` 拿到的是字符串，但声明写 `int` 时应看到 `int`。
 - **swaggo 只解析五类注解**（v3.4，Go）：`@Summary`/`@Description`/`@Tags`/`@Deprecated`/`@Param`。`@Security` 不写进 `auth`（`auth` 的语义是"中间件/守卫"，scheme 名混进去会让下游误判）；`@Success`/`@Failure` 的响应模型不进 `entities`（那是响应体，与"请求输入面"是两回事）；`@Router` 不覆盖 `path`（路径由注册处 + 前缀解析得到，更可靠）。

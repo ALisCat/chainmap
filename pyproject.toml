@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chainmap"
-version = "3.4.0"
+version = "3.5.0"
 description = "多语言接口链路静态扫描工具（接口发现 + 实现类追踪 + 实体提取）"
 license = { text = "AGPL-3.0-or-later" }
 requires-python = ">=3.10"
