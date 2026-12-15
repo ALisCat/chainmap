@@ -203,13 +203,20 @@ class JavaAdapter(LanguageAdapter):
         """取声明上方紧邻的文档注释原文，剥离 `/** */` 与行首星号。
 
         注释在 AST 里是声明的**兄弟节点**而非子节点，方法遍历碰不到它；
-        因此只能用 prev_named_sibling 取，并靠行号差排除"隔了空行的历史注释"。
+        因此只能用 prev_named_sibling 取。中间隔了空行时，只有 `/**` 开头的
+        Javadoc 且空行里没有任何代码/标点才继续认领——业务代码里 Javadoc 与
+        注解之间空一行很常见，不能一律当成"历史注释"丢弃。
         """
         prev = decl.prev_named_sibling
         if prev is None or prev.type not in ("block_comment", "line_comment"):
             return ""
         if decl.start_point[0] - prev.end_point[0] > 1:
-            return ""
+            raw_comment = self.text(prev, source).lstrip()
+            between = source[prev.end_byte : decl.start_byte].decode(
+                "utf-8", errors="replace"
+            )
+            if not raw_comment.startswith("/**") or between.strip():
+                return ""
         raw = self.text(prev, source).strip()
         if raw.startswith("/**"):
             raw = raw[3:]

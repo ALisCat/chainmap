@@ -381,7 +381,7 @@ id = sha1(f"{HTTP_METHOD.upper()}|{path}|{handler_qualified_name}")[:12]
 | `param_details` | ParamInfo[] | **3.1 新增**：参数结构化详情，见下方"参数结构化" |
 | `return_type` | str | 返回类型名 |
 | `entities` | EntityRef[] | 该符号签名中的实体（节点级引用，天然属于本符号） |
-| `doc` | str | **2.2 新增**：声明上方的文档注释原文（Javadoc / docstring），已剥离 `/** */` 与行首 `*`；`@param`/`@return` 等标签行原样保留 |
+| `doc` | str | **2.2 新增**：声明上方的文档注释原文（Javadoc / docstring），已剥离 `/** */` 与行首 `*`；`@param`/`@return` 等标签行原样保留。声明与注释之间允许隔空行（Java 只对 `/** */` 放宽，且中间不能夹代码或标点） |
 
 ### 参数结构化（v3.1）
 
@@ -452,6 +452,7 @@ id = sha1(f"{HTTP_METHOD.upper()}|{path}|{handler_qualified_name}")[:12]
 | TypeScript / NestJS | `@ApiOperation({summary})` > 上方 `/** */` 注释首行；说明取 `{description}` > 注释其余行 | `@ApiTags`（类级向方法继承） | `@ApiOperation({deprecated:true})` 或注释含 `@deprecated` | `@ApiExcludeEndpoint` / `@ApiExcludeController` | `@UseGuards(...)`、`@ApiBearerAuth()` 等 |
 
 注释原文统一进 `Symbol.doc`，已剥掉 `//`、`/** */`、行首 `*` 与三引号——四种语言洗出来是同一形状的正文。
+Java 的 Javadoc 与声明之间允许隔着纯空行（只对 `/** */` 生效；普通 `/* */` 隔空行不认领，避免把注释掉的代码当文档）。
 `annotation_args` 放"框架声明的原始键值"：Java 放注解参数，Python 放装饰器参数，TypeScript 放 `@ApiOperation` 的对象；Go 没有注解概念，恒为 `{}`。
 
 ## 实体字段清单（v3.1）
